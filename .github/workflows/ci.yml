@@ -5,7 +5,7 @@ on:
   pull_request:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # main runs queue instead
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -60,7 +60,8 @@ jobs:
       - run: sed -i -E "s/^version = \"([^\"]+)\"/version = \"\1+${GITHUB_SHA::7}\"/" pyproject.toml
       - run: pip install build
       - run: python -m build --wheel
-      - uses: actions/upload-artifact@v7
+      - id: upload
+        uses: actions/upload-artifact@v7
         with:
           name: agent-wheel-${{ github.sha }}
           path: dist/*.whl
@@ -83,7 +84,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      packages: write                    # lets GITHUB_TOKEN push to ghcr.io
+      packages: write
+    outputs:
+      image: ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/checkout@v7          # for the Dockerfile
       - uses: actions/download-artifact@v8
@@ -118,10 +121,63 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push to GHCR
+      - id: push
+        name: Push to GHCR
         uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+  deploy-staging:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: staging
+      url: ${{ github.server_url }}/${{ github.repository }}/pkgs/container/${{ github.event.repository.name }}
+    permissions:
+      contents: read
+      packages: read                     # pull only, can't push
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy (stand-in) and verify
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          echo "Deploying $IMAGE to staging"
+          docker run -d --rm -p 8000:8000 "$IMAGE"
+          for i in $(seq 1 15); do curl -fsS localhost:8000/health && break; sleep 1; done
+          curl -fsS localhost:8000/health | grep -q "${GITHUB_SHA::7}"
+
+  deploy-production:
+    needs: [image, deploy-staging]        # skipped automatically if staging was skipped
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production                     # ← the gate: waits for your approval
+      url: ${{ github.server_url }}/${{ github.repository }}/pkgs/container/${{ github.event.repository.name }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy (stand-in) and verify
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+          PROD_DEPLOY_TOKEN: ${{ secrets.PROD_DEPLOY_TOKEN }}   # environment secret
+        run: |
+          test -n "$PROD_DEPLOY_TOKEN" || { echo "::error::PROD_DEPLOY_TOKEN missing: is it an environment secret on production?"; exit 1; }
+          echo "Deploying $IMAGE to production"
+          docker run -d --rm -p 8000:8000 "$IMAGE"
+          for i in $(seq 1 15); do curl -fsS localhost:8000/health && break; sleep 1; done
+          curl -fsS localhost:8000/health | grep -q "${GITHUB_SHA::7}"
