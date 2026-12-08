@@ -77,3 +77,51 @@ jobs:
           path: dist
       - run: pip install dist/*.whl
       - run: python -c "import os; from importlib.metadata import version as v; x=v('agent-router'); assert x.endswith(os.environ['GITHUB_SHA'][:7]), x"
+  image:
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write                    # lets GITHUB_TOKEN push to ghcr.io
+    steps:
+      - uses: actions/checkout@v7          # for the Dockerfile
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: dist
+      - uses: docker/setup-buildx-action@v4
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=sha
+            type=ref,event=branch
+
+      - name: Build image for testing
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true                        # into the runner's local Docker, not the registry
+          tags: agent:test
+      - name: Smoke-test the running container
+        run: |
+          docker run -d --rm -p 8000:8000 --name agent agent:test
+          for i in $(seq 1 15); do curl -fsS localhost:8000/health && break; sleep 1; done
+          curl -fsS localhost:8000/health | grep -q "${GITHUB_SHA::7}"
+          curl -fsS -X POST localhost:8000/route -d '{"message":"please ship it"}' | grep -q deploy
+
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push to GHCR
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
