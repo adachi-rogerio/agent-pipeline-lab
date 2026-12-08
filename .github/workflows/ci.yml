@@ -26,4 +26,8 @@ jobs:
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7                   # ACTION: clones your repo onto the VM
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
       - run: ruff check .
