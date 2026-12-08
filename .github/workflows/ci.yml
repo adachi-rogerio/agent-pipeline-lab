@@ -1,29 +1,26 @@
-name: CI                        # WORKFLOW display name in the Actions tab
-run-name: ${{ github.actor }} is testing out GitHub Actions 🚀  # title of each RUN
+name: CI
 on:
   push:
-    branches: [main]                                       # EVENT(s) that trigger it
+    branches: [main]
   pull_request:
 jobs:
   lint:
-    runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
+    runs-on: ubuntu-latest
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v7                   # ACTION: clones your repo onto the VM
+        uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install ruff
       - run: ruff check .
   test:
-    runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
+    runs-on: ubuntu-latest
     steps:
-      - run: echo "Triggered by a ${{ github.event_name }} event."
-      - run: echo "Running on ${{ runner.os }}"
       - name: Check out repository code
-        uses: actions/checkout@v7                   # ACTION: clones your repo onto the VM
+        uses: actions/checkout@v7
       - name: List files in the repository
-        run: ls ${{ github.workspace }}           # proves the code is now on disk
+        run: ls ${{ github.workspace }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -32,16 +29,16 @@ jobs:
       - run: pytest -v
   build:
     needs: [lint,test]
-    runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
+    runs-on: ubuntu-latest
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v7                   # ACTION: clones your repo onto the VM
+        uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - run: pip install build
+      - run: sed -i -E "s/^version = \"([^\"]+)\"/version = \"\1+${GITHUB_SHA::7}\"/" pyproject.toml
       - run: python -m build --wheel
       - uses: actions/upload-artifact@v7
         with:
@@ -49,14 +46,14 @@ jobs:
           path: dist/*.whl
   smoke:
     needs: [build]
-    runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - uses: actions/download-artifact@v8
         with:
-          artifact-ids: ${{ needs.build.outputs.artifact-id }}   # pin THIS upload
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
           path: dist
       - run: pip install dist/*.whl
       - run: python -c "import os; from importlib.metadata import version as v; x=v('agent-router'); assert x.endswith(os.environ['GITHUB_SHA'][:7]), x"
