@@ -39,6 +39,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: sed -i -E "s/^version = \"([^\"]+)\"/version = \"\1+${GITHUB_SHA::7}\"/" pyproject.toml
+      - run: pip install build
       - run: python -m build --wheel
       - uses: actions/upload-artifact@v7
         with:
