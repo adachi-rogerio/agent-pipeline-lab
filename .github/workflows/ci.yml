@@ -60,7 +60,8 @@ jobs:
       - run: sed -i -E "s/^version = \"([^\"]+)\"/version = \"\1+${GITHUB_SHA::7}\"/" pyproject.toml
       - run: pip install build
       - run: python -m build --wheel
-      - uses: actions/upload-artifact@v7
+      - id: upload
+        uses: actions/upload-artifact@v7
         with:
           name: agent-wheel-${{ github.sha }}
           path: dist/*.whl
@@ -84,12 +85,9 @@ jobs:
     permissions:
       contents: read
       packages: write
-    outputs:                                                     # ← add
+    outputs:
       image: ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}
     steps:
-      - id: push                                                # ← add
-        name: Push to GHCR
-        uses: docker/build-push-action@v7
       - uses: actions/checkout@v7          # for the Dockerfile
       - uses: actions/download-artifact@v8
         with:
@@ -123,14 +121,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push to GHCR
+      - id: push
+        name: Push to GHCR
         uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-      deploy-staging:
+  deploy-staging:
     needs: image
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
