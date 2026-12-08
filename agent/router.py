@@ -5,6 +5,7 @@ INTENTS = {
     "deploy": {"deploy", "release", "ship"},
     "status": {"status", "health", "up", "down"},
     "help": {"help", "how", "docs"},
+    "rollback": {"rollback", "revert", "undo", "down"},
 }
 
 
