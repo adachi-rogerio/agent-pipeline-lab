@@ -1,0 +1,13 @@
+from agent.router import route
+
+
+def test_deploy_intent():
+    assert route("Please deploy the bot") == "deploy"
+
+
+def test_status_intent():
+    assert route("Is the service up?") == "status"
+
+
+def test_unknown_goes_to_fallback():
+    assert route("banana") == "fallback"

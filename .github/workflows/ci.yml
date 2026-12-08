@@ -1,0 +1,23 @@
+name: CI                        # WORKFLOW display name in the Actions tab
+run-name: ${{ github.actor }} is testing out GitHub Actions 🚀  # title of each RUN
+on:
+  push:
+    branches:
+      - main                                       # EVENT(s) that trigger it
+    pull_request:
+jobs:
+  test:                         # JOB id (you pick it)
+    runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
+    steps:
+      - run: echo "Triggered by a ${{ github.event_name }} event."
+      - run: echo "Running on ${{ runner.os }}"
+      - name: Check out repository code
+        uses: actions/checkout@v7                   # ACTION: clones your repo onto the VM
+      - name: List files in the repository
+        run: ls ${{ github.workspace }}           # proves the code is now on disk
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -v
