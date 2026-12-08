@@ -44,6 +44,7 @@ jobs:
       - name: Score the intent classifier against Claude
         env:
           ANTHROPIC_BASE_URL: ${{ vars.ANTHROPIC_BASE_URL }}
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.ANTHROPIC_AUTH_TOKEN }}
         run: python -m evals.intent_eval
   build:
     needs: [lint,test,eval]
