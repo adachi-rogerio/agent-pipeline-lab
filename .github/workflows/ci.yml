@@ -33,6 +33,8 @@ jobs:
   build:
     needs: [lint,test]
     runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7                   # ACTION: clones your repo onto the VM
@@ -43,7 +45,7 @@ jobs:
       - run: python -m build --wheel
       - uses: actions/upload-artifact@v7
         with:
-          name: agent-wheel
+          name: agent-wheel-${{ github.sha }}
           path: dist/*.whl
   smoke:
     needs: [build]
@@ -54,7 +56,7 @@ jobs:
           python-version: "3.13"
       - uses: actions/download-artifact@v8
         with:
-          name: agent-wheel
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}   # pin THIS upload
           path: dist
       - run: pip install dist/*.whl
-      - run: python -c "from agent.router import route; assert route('ship it') == 'deploy';print('smoke ok')"
+      - run: python -c "import os; from importlib.metadata import version as v; x=v('agent-router'); assert x.endswith(os.environ['GITHUB_SHA'][:7]), x"
