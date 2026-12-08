@@ -5,7 +5,17 @@ on:
     branches: [main]                                       # EVENT(s) that trigger it
   pull_request:
 jobs:
-  test:                         # JOB id (you pick it)
+  lint:
+    runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7                   # ACTION: clones your repo onto the VM
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
+      - run: ruff check .
+  test:
     runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
     steps:
       - run: echo "Triggered by a ${{ github.event_name }} event."
@@ -20,8 +30,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: pytest -v
-
-  lint:                         # JOB id (you pick it)
+  build:
+    needs: [lint,test]
     runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
     steps:
       - name: Check out repository code
@@ -29,5 +39,22 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - run: pip install ruff
-      - run: ruff check .
+      - run: pip install build
+      - run: python -m build --wheel
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-wheel
+          path: dist/*.whl
+  smoke:
+    needs: [build]
+    runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: agent-wheel
+          path: dist
+      - run: pip install dist/*.whl
+      - run: python -c "from agent.router import route; assert route('ship it') == 'deploy';print('smoke ok')"
