@@ -20,3 +20,10 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: pytest -v
+
+  lint:                         # JOB id (you pick it)
+    runs-on: ubuntu-latest                       # RUNNER: which kind of fresh VM
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7                   # ACTION: clones your repo onto the VM
+      - run: ruff check .
