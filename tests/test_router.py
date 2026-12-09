@@ -1,5 +1,6 @@
 from agent.router import route
 
+
 def test_deploy_intent():
     assert route("Please deploy the bot") == "deploy"
 
