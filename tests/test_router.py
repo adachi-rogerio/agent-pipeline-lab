@@ -4,7 +4,6 @@ from agent.router import route
 def test_deploy_intent():
     assert route("Please deploy the bot") == "deploy"
 
-
 def test_status_intent():
     assert route("Is the service up?") == "status"
 
