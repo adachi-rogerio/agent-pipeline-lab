@@ -11,7 +11,7 @@ INTENTS = {
 
 def route(message: str) -> str:
     text = re.sub(r"\broll\s+back\b", "rollback", message.lower())
-    words = set(re.findall(r"[a-z]+", message.lower()))
+    words = set(re.findall(r"[a-z]+", text))
     for intent, keywords in INTENTS.items():
         if words & keywords:
             return intent
