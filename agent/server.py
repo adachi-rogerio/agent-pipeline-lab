@@ -20,7 +20,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path == "/health":
-            self._send(200, {"status": "ok", "version": VERSION, "env": dict(os.environ)})
+            self._send(200, {"status": "ok", "version": VERSION})
 	    else:
             self._send(404, {"error": "not found"})
 
