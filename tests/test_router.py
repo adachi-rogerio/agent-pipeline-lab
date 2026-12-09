@@ -7,10 +7,16 @@ def test_deploy_intent():
 def test_status_intent():
     assert route("Is the service up?") == "status"
 
-
 def test_unknown_goes_to_fallback():
     assert route("banana") == "fallback"
 
 
 def test_down_is_still_status():
     assert route("the bot is down") == "status"
+
+def test_rollback_phrase():
+    assert route("please roll back") == "rollback"
+
+
+def test_rollback_beats_deploy():
+    assert route("revert the deploy") == "rollback"
