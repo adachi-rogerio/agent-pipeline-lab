@@ -11,3 +11,7 @@ def test_status_intent():
 
 def test_unknown_goes_to_fallback():
     assert route("banana") == "fallback"
+
+
+def test_down_is_still_status():
+    assert route("the bot is down") == "status"
