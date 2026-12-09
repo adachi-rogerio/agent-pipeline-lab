@@ -1,0 +1,36 @@
+name: Claude assistant
+on:
+  issue_comment:                         # comments on PR conversations (and issues)
+    types: [created]
+  pull_request_review_comment:           # inline comments on a diff line
+    types: [created]
+jobs:
+  answer:
+    if: >-
+      contains(github.event.comment.body, '@claude') &&
+      (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: claude-assistant-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false            # queue questions; don't kill an answer halfway
+    permissions:
+      contents: read                     # ← can't push, whatever it's asked
+      pull-requests: write
+      issues: write                      # PR conversation comments go through the Issues API
+    env:
+      ANTHROPIC_BASE_URL: ${{ vars.ANTHROPIC_BASE_URL }}
+      ANTHROPIC_AUTH_TOKEN: ${{ secrets.ANTHROPIC_AUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_AUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}   # ← door ③: its replies can't trigger runs
+          # no prompt: → "tag mode": the comment IS the prompt
+          claude_args: |
+            --model claude-sonnet-5
+            --max-turns 10
+            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*)"
